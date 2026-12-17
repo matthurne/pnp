@@ -8,12 +8,20 @@
 #include "PNP.H"
 #include "Controls.H"
 
-static void push_mouse(Uint32 type, int x, int y) {
+static void push_window_event(int what) {
+	SDL_Event e;
+	SDL_zero(e);
+	e.type = SDL_WINDOWEVENT;
+	e.window.event = what;
+	SDL_PushEvent(&e);
+}
+
+static void push_mouse(Uint32 type, int x, int y, Uint32 motionState = SDL_BUTTON_LMASK) {
 	SDL_Event e;
 	SDL_zero(e);
 	e.type = type;
 	if(type == SDL_MOUSEMOTION) {
-		e.motion.x = x; e.motion.y = y; e.motion.state = SDL_BUTTON_LMASK;
+		e.motion.x = x; e.motion.y = y; e.motion.state = motionState;
 	} else {
 		e.button.button = SDL_BUTTON_LEFT;
 		e.button.state = (type == SDL_MOUSEBUTTONDOWN) ? SDL_PRESSED : SDL_RELEASED;
@@ -96,6 +104,40 @@ int main() {
 		double y2 = pnp.playerPaddleY();
 		run_frames(pnp, 10);
 		assert(pnp.playerPaddleY() == y2);
+	}
+
+	{ // focus_loss_and_hidden_pause_a_running_game
+		PNP pnp(display);
+		tap(pnp, 400, 300);
+		assert(!pnp.isPaused());
+		push_window_event(SDL_WINDOWEVENT_FOCUS_LOST);
+		pnp.frame();
+		assert(pnp.isPaused());
+		tap(pnp, 400, 300);
+		assert(!pnp.isPaused());
+		push_window_event(SDL_WINDOWEVENT_HIDDEN);
+		pnp.frame();
+		assert(pnp.isPaused());
+	}
+	{ // leave_does_not_cancel_a_drag
+		PNP pnp(display);
+		push_mouse(SDL_MOUSEBUTTONDOWN, 100, 590);
+		run_frames(pnp, 5);
+		push_window_event(SDL_WINDOWEVENT_LEAVE);
+		pnp.frame();
+		double y = pnp.playerPaddleY();
+		run_frames(pnp, 10);
+		assert(pnp.playerPaddleY() > y);
+	}
+	{ // motion_without_button_cancels_a_missed_release
+		PNP pnp(display);
+		push_mouse(SDL_MOUSEBUTTONDOWN, 100, 590);
+		run_frames(pnp, 5);
+		push_mouse(SDL_MOUSEMOTION, 100, 590, 0);
+		pnp.frame();
+		double y = pnp.playerPaddleY();
+		run_frames(pnp, 10);
+		assert(pnp.playerPaddleY() == y);
 	}
 
 	std::cout << "test_pointer OK" << std::endl;

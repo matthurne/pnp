@@ -131,7 +131,13 @@ bool PNP::frame() {
 					break;
 
 				case SDL_MOUSEMOTION:
-					m_Controls.pointerMove(event.motion.x, event.motion.y);
+					if(m_Controls.dragging() && !(event.motion.state & SDL_BUTTON_LMASK)) {
+						// The button-up was missed (e.g. released outside the
+						// window); stop following the pointer.
+						m_Controls.cancel();
+					} else {
+						m_Controls.pointerMove(event.motion.x, event.motion.y);
+					}
 					break;
 
 				case SDL_MOUSEBUTTONUP:
@@ -141,9 +147,13 @@ bool PNP::frame() {
 					break;
 
 				case SDL_WINDOWEVENT:
+					// Losing focus or being hidden (switching apps or tabs) pauses
+					// the game; otherwise the first frame back would advance the
+					// ball by the whole time away.
 					if(event.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
-					   event.window.event == SDL_WINDOWEVENT_LEAVE) {
+					   event.window.event == SDL_WINDOWEVENT_HIDDEN) {
 						m_Controls.cancel();
+						m_IsPaused = true;
 					}
 					break;
 			}

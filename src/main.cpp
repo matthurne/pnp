@@ -86,7 +86,6 @@ int main(int argc, char *argv[]) {
 	try {
 		Display display(800, 600);
 		PNP pnp(display);
-		SDL_ShowCursor(0);
 		status = pnp.run(maxFrames);
 	} catch(const std::exception &e) {
 		cerr << e.what() << endl;
