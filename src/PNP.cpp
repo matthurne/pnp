@@ -53,6 +53,7 @@ m_Ball(&m_BallBase, m_Screen),
 m_PlayerOne("Player One"),
 m_PlayerTwo("Player Two"),
 m_Font(0),
+m_ButtonFont(0),
 m_IsPaused(true),
 m_Quit(false),
 m_ProjectedY(m_Screen->h / 2),
@@ -82,6 +83,10 @@ PNP::~PNP() {
 	SDL_FreeSurface(m_TextSurface);
 	SDL_FreeSurface(m_TextBGOne);
 	SDL_FreeSurface(m_TextBGTwo);
+	for(int i = 0; i < 4; ++i) {
+		SDL_FreeSurface(m_Labels[i]);
+	}
+	TTF_CloseFont(m_ButtonFont);
 	TTF_CloseFont(m_Font);
 }
 
@@ -115,10 +120,30 @@ bool PNP::frame() {
 							break;
 
 						case SDLK_d:
-							m_DifficultyLevel++;
-							if(m_DifficultyLevel >= 2) {
-								m_DifficultyLevel = 0;
-							}
+							toggleDifficulty();
+					}
+					break;
+
+				case SDL_MOUSEBUTTONDOWN:
+					if(event.button.button == SDL_BUTTON_LEFT) {
+						handleAction( m_Controls.pointerDown(event.button.x, event.button.y, m_IsPaused) );
+					}
+					break;
+
+				case SDL_MOUSEMOTION:
+					m_Controls.pointerMove(event.motion.x, event.motion.y);
+					break;
+
+				case SDL_MOUSEBUTTONUP:
+					if(event.button.button == SDL_BUTTON_LEFT) {
+						m_Controls.pointerUp();
+					}
+					break;
+
+				case SDL_WINDOWEVENT:
+					if(event.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
+					   event.window.event == SDL_WINDOWEVENT_LEAVE) {
+						m_Controls.cancel();
 					}
 					break;
 			}
@@ -137,15 +162,18 @@ bool PNP::frame() {
 			// need to call it here, we can just get the state.
 			const Uint8 *keys = SDL_GetKeyboardState(0);
 			
-			if ( keys[SDL_SCANCODE_UP] ) {
-            	// UP ARROW key  - move the player's paddle up
+			int direction = m_Controls.paddleDirection(m_LPaddle.getY(),
+										keys[SDL_SCANCODE_UP] != 0, keys[SDL_SCANCODE_DOWN] != 0);
+			
+			if ( direction < 0 ) {
+            	// UP ARROW key or pointer above - move the player's paddle up
 				m_LPaddle.setAngle(PI / 2);
 				m_LPaddle.move();
 				if( (m_LPaddle.getY() - m_LPaddle.getHeight() / 2) < 0 ) {
 					m_LPaddle.setY(0 + m_LPaddle.getHeight() / 2);
 				}
-			} else if ( keys[SDL_SCANCODE_DOWN] ) {
-				// DOWN ARROW key - move the player's paddle down
+			} else if ( direction > 0 ) {
+				// DOWN ARROW key or pointer below - move the player's paddle down
             	m_LPaddle.setAngle(3 * PI / 2);
 				m_LPaddle.move();
 				if( (m_LPaddle.getY() + m_LPaddle.getHeight() / 2) > m_Screen->h ) {
@@ -242,6 +270,19 @@ void PNP::initText() {
 		throw std::runtime_error(std::string("Could not open font: ") + TTF_GetError());
 	}
 
+	// A smaller font for the on-screen buttons, and their cached labels
+	m_ButtonFont = TTF_OpenFont("data/ttf/Vera.ttf", 20);
+	if (!m_ButtonFont) {
+		throw std::runtime_error(std::string("Could not open font: ") + TTF_GetError());
+	}
+	const char *labels[4] = { "Easy", "Hard", "Pause", "Play" };
+	for(int i = 0; i < 4; ++i) {
+		m_Labels[i] = TTF_RenderText_Blended(m_ButtonFont, labels[i], m_FontColor);
+		if(!m_Labels[i]) {
+			throw std::runtime_error(std::string("Could not render text: ") + TTF_GetError());
+		}
+	}
+
 	// Create an initial surface with a score so we can use its width and height
 	// for our background surfaces
 	//                                    font, text, fg
@@ -286,8 +327,49 @@ void PNP::redraw() {
 	m_Ball.draw();
 	m_LPaddle.draw();
 	m_RPaddle.draw();
+	// The buttons are redrawn in full every frame, on top of the sprites
+	drawButtons();
 	// Update the screen
 	m_Display.present();
+}
+
+void PNP::toggleDifficulty() {
+	m_DifficultyLevel++;
+	if(m_DifficultyLevel >= 2) {
+		m_DifficultyLevel = 0;
+	}
+}
+
+void PNP::handleAction(Action action) {
+	switch(action) {
+		case ActionResume:
+			m_IsPaused = false;
+			break;
+		case ActionTogglePause:
+			m_IsPaused = !m_IsPaused;
+			break;
+		case ActionToggleDifficulty:
+			toggleDifficulty();
+			break;
+		case ActionNone:
+			break;
+	}
+}
+
+void PNP::drawButton(const ButtonRect &r, SDL_Surface *label) {
+	SDL_Rect outer = { r.x, r.y, r.w, r.h };
+	SDL_Rect inner = { r.x + 2, r.y + 2, r.w - 4, r.h - 4 };
+	SDL_FillRect(m_Screen, &outer, SDL_MapRGB(m_Screen->format, 255, 255, 255));
+	SDL_FillRect(m_Screen, &inner, SDL_MapRGB(m_Screen->format, 30, 30, 30));
+	SDL_Rect dest = { r.x + (r.w - label->w) / 2, r.y + (r.h - label->h) / 2, 0, 0 };
+	SDL_BlitSurface(label, 0, m_Screen, &dest);
+}
+
+void PNP::drawButtons() {
+	// The difficulty button shows the current difficulty; the pause button
+	// shows what pressing it will do.
+	drawButton(Controls::difficultyButton(), m_Labels[m_DifficultyLevel == 0 ? 0 : 1]);
+	drawButton(Controls::pauseButton(), m_Labels[m_IsPaused ? 3 : 2]);
 }
 
 void PNP::drawScores() {
