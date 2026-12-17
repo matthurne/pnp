@@ -31,6 +31,9 @@
 #include <cstring>
 #include <stdexcept>
 #include "SDL.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include "SDL_image.h"
 #include "SDL_ttf.h"
 #include "Display.H"
@@ -64,6 +67,21 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
+#ifdef __EMSCRIPTEN__
+	// The browser owns the loop: create the game on the heap (it must outlive
+	// main()) and let it call frame() once per animation frame.  Quitting makes
+	// no sense in a web page, so frame()'s return value is ignored.
+	try {
+		Display *display = new Display(800, 600);
+		PNP *pnp = new PNP(*display);
+		emscripten_set_main_loop_arg(
+			[](void *arg) { static_cast<PNP*>(arg)->frame(); }, pnp, 0, 1);
+	} catch(const std::exception &e) {
+		cerr << e.what() << endl;
+		return 1;
+	}
+	return 0;
+#else
 	int status = 0;
 	try {
 		Display display(800, 600);
@@ -79,4 +97,5 @@ int main(int argc, char *argv[]) {
 	IMG_Quit();
 	SDL_Quit();
 	return status;
+#endif
 }
