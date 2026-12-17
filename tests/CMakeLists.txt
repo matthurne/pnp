@@ -10,3 +10,4 @@ endfunction()
 
 pnp_test(test_collision)
 pnp_test(test_smoke)
+pnp_test(test_controls)
