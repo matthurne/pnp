@@ -24,18 +24,25 @@
 
 #include "SDL.h"
 #include "SDL_ttf.h"
+#include "Display.H"
 #include "Sprite.H"
 #include "SpriteBase.H"
 #include "Player.H"
 
 class PNP {
 	public:
-		PNP(SDL_Surface *screen);
+		PNP(Display &display);
 		~PNP();
 		
-		int run();
+		/** Runs one iteration of the game loop. Returns false once the player quits. */
+		bool frame();
+		/** Loops frame() until quit, or for maxFrames frames if maxFrames >= 0. */
+		int run(int maxFrames = -1);
+		bool isPaused() const { return m_IsPaused; }
+		int difficultyLevel() const { return m_DifficultyLevel; }
 
 	private:
+		Display &m_Display;
 		SDL_Surface *m_Screen;
 		SDL_Surface *m_Background;
 		SDL_Surface *m_TextSurface;
@@ -53,6 +60,7 @@ class PNP {
 		SDL_Rect m_POneScoreRect;
 		SDL_Rect m_PTwoScoreRect;
 		bool m_IsPaused;
+		bool m_Quit;
 		double m_ProjectedY;
 		bool m_YIsProjected;
 		int m_DifficultyLevel;

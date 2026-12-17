@@ -42,11 +42,13 @@ mHeight(mSurface->h)
 	}
 
 	Uint32 pixel;
-	Uint32 transparent = SDL_MapRGB(mSurface->format, 0xFF, 0x00, 0x00);
+	// RGB888 has an unused byte, so only compare the color channels
+	Uint32 colorMask = mSurface->format->Rmask | mSurface->format->Gmask | mSurface->format->Bmask;
+	Uint32 transparent = SDL_MapRGB(mSurface->format, 0xFF, 0x00, 0x00) & colorMask;
 	for(int x = 0; x < mWidth; ++x) {
 		for(int y = 0; y < mHeight; ++y) {
 
-			pixel = getPixel(x, y);
+			pixel = getPixel(x, y) & colorMask;
 
 			if(pixel == transparent) {
 				mBits[x][y] = false;

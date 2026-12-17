@@ -25,6 +25,8 @@
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 #include "SDL.h"
 #include "SDL_image.h"
 #include "SDL_ttf.h"
@@ -35,9 +37,10 @@
 #include "constants.H"
 
 /* ---------- PUBLIC METHODS -------- */
-PNP::PNP(SDL_Surface *screen)
+PNP::PNP(Display &display)
 :
-m_Screen(screen),
+m_Display(display),
+m_Screen(display.surface()),
 m_Background(0),
 m_TextSurface(0),
 m_TextBGOne(0),
@@ -51,6 +54,7 @@ m_PlayerOne("Player One"),
 m_PlayerTwo("Player Two"),
 m_Font(0),
 m_IsPaused(true),
+m_Quit(false),
 m_ProjectedY(m_Screen->h / 2),
 m_YIsProjected(false),
 m_DifficultyLevel(0)
@@ -65,6 +69,10 @@ m_DifficultyLevel(0)
 	
 	// Initialize the random number generator
 	std::srand( static_cast<unsigned>(std::time(0)) );
+
+	// Draw the background and set up the first round
+	SDL_BlitSurface(m_Background, 0, m_Screen, 0);
+	newRound();
 }
 
 PNP::~PNP() {
@@ -77,18 +85,14 @@ PNP::~PNP() {
 	TTF_CloseFont(m_Font);
 }
 
-int PNP::run() {
-	// Draw the background
-	SDL_BlitSurface(m_Background, 0, m_Screen, 0);
-	
-	newRound();
+int PNP::run(int maxFrames) {
+	for(int n = 0; (maxFrames < 0 || n < maxFrames) && frame(); ++n) {
+	}
+	return 0;
+}
 
-	// Game loop flag
-	bool finished = false;
-	
-	// Main game loop
-	while(!finished) {
-
+bool PNP::frame() {
+	{
 		SDL_Event event;
 		// Check for events - if there are events on the queue SDL_PollEvent
 		// puts the next event into its SDL_event parameter and returns true.
@@ -97,16 +101,16 @@ int PNP::run() {
 		while ( SDL_PollEvent(&event) ) {
 			switch (event.type) {
 				case SDL_QUIT:
-                    finished = true;
-                    break;
-                    
+					m_Quit = true;
+					break;
+					
 				case SDL_KEYDOWN:
-                    switch (event.key.keysym.sym) {
+					switch (event.key.keysym.sym) {
 						case SDLK_ESCAPE:
-							finished = true;
+							m_Quit = true;
 							break;
 							
-                        case SDLK_SPACE:
+						case SDLK_SPACE:
 							m_IsPaused = !m_IsPaused;
 							break;
 
@@ -118,7 +122,7 @@ int PNP::run() {
 					}
 					break;
 			}
-    	}
+		}
 		
 		// Check whether the game is paused; if it is, stop all Sprites from
 		// moving.  Otherwise, work out which Sprites should move and where and
@@ -131,17 +135,16 @@ int PNP::run() {
             // Get the state of the keyboard as of the last call to
 			// SDL_PumpEvents(), which is called by SDL_PollEvent() so we don't
 			// need to call it here, we can just get the state.
-			Uint8 *keys;
-			keys = SDL_GetKeyState(0);
+			const Uint8 *keys = SDL_GetKeyboardState(0);
 			
-			if ( keys[SDLK_UP] ) {
+			if ( keys[SDL_SCANCODE_UP] ) {
             	// UP ARROW key  - move the player's paddle up
 				m_LPaddle.setAngle(PI / 2);
 				m_LPaddle.move();
 				if( (m_LPaddle.getY() - m_LPaddle.getHeight() / 2) < 0 ) {
 					m_LPaddle.setY(0 + m_LPaddle.getHeight() / 2);
 				}
-			} else if ( keys[SDLK_DOWN] ) {
+			} else if ( keys[SDL_SCANCODE_DOWN] ) {
 				// DOWN ARROW key - move the player's paddle down
             	m_LPaddle.setAngle(3 * PI / 2);
 				m_LPaddle.move();
@@ -218,11 +221,9 @@ int PNP::run() {
 
 		// Redraw everything
 		redraw();
-		
-	}//end while
-	
-	// Return successful exit status
-	return 0;
+	}
+
+	return !m_Quit;
 }
 
 
@@ -238,7 +239,7 @@ void PNP::initText() {
 	//                    file               , ptsize
 	m_Font = TTF_OpenFont("data/ttf/Vera.ttf", 32);
 	if (!m_Font) {
-		std::cerr << "Could not open font: " << TTF_GetError() << std::endl;
+		throw std::runtime_error(std::string("Could not open font: ") + TTF_GetError());
 	}
 
 	// Create an initial surface with a score so we can use its width and height
@@ -246,31 +247,16 @@ void PNP::initText() {
 	//                                    font, text, fg
 	SDL_Surface *temp = TTF_RenderText_Blended(m_Font, "0", m_FontColor);
 	if(!temp) {
-		std::cerr << "Could not render text: " << TTF_GetError() << std::endl;
+		throw std::runtime_error(std::string("Could not render text: ") + TTF_GetError());
 	}
 	// Make sure we are using the display surface format
-	SDL_Surface *temp2 = SDL_DisplayFormat(temp);
-	// Free our first temporary surface
-	SDL_FreeSurface(temp);
+	// toGameFormat() frees the first surface
+	SDL_Surface *temp2 = toGameFormat(temp);
 	
 	// Create the player score background surfaces, using the temporary
 	// surface's dimensions and format
-	m_TextBGOne = SDL_CreateRGBSurface(SDL_HWSURFACE,            // flags
-										temp2->w,                // width
-										temp2->h,                // height
-										16,                      // depth
-										temp2->format->Rmask,    // Rmask
-										temp2->format->Gmask,    // Gmask
-										temp2->format->Bmask,    // Bmask
-										temp2->format->Amask);   // Amask
-	m_TextBGTwo = SDL_CreateRGBSurface(SDL_HWSURFACE,            // flags
-										temp2->w,                // width
-										temp2->h,                // height
-										16,                      // depth
-										temp2->format->Rmask,    // Rmask
-										temp2->format->Gmask,    // Gmask
-										temp2->format->Bmask,    // Bmask
-										temp2->format->Amask);   // Amask
+	m_TextBGOne = SDL_CreateRGBSurfaceWithFormat(0, temp2->w, temp2->h, 32, SDL_PIXELFORMAT_RGB888);
+	m_TextBGTwo = SDL_CreateRGBSurfaceWithFormat(0, temp2->w, temp2->h, 32, SDL_PIXELFORMAT_RGB888);
 
 	// Define the rectangle areas the player scores will be placed on the screen
 	m_POneScoreRect.x = 25;       m_POneScoreRect.y = 10;
@@ -301,7 +287,7 @@ void PNP::redraw() {
 	m_LPaddle.draw();
 	m_RPaddle.draw();
 	// Update the screen
-	SDL_Flip(m_Screen);
+	m_Display.present();
 }
 
 void PNP::drawScores() {
@@ -319,6 +305,7 @@ void PNP::drawScores() {
 	} else {
 		SDL_BlitSurface(m_TextSurface, 0, m_Screen, &m_POneScoreRect);
 		SDL_FreeSurface(m_TextSurface);
+		m_TextSurface = 0;
 	}
 	
 	// Draw PlayerTwo's score
@@ -328,6 +315,7 @@ void PNP::drawScores() {
 	} else {
 		SDL_BlitSurface(m_TextSurface, 0, m_Screen, &m_PTwoScoreRect);
 		SDL_FreeSurface(m_TextSurface);
+		m_TextSurface = 0;
 	}
 }
 
@@ -533,11 +521,7 @@ void PNP::simpleMoveAI() {
 }
 
 SDL_Surface* PNP::imageLoad(const char *file) const {
-	SDL_Surface *temp1, *temp2;
-	temp1 = IMG_Load(file);
-	temp2 = SDL_DisplayFormat(temp1);
-	SDL_FreeSurface(temp1);
-	return temp2;
+	return toGameFormat(IMG_Load(file));
 }
 
 int PNP::randomInRange(int lowerBound, int upperBound)

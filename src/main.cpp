@@ -27,43 +27,56 @@
  */
 
 #include <iostream>
+#include <cstdlib>
+#include <cstring>
+#include <stdexcept>
 #include "SDL.h"
+#include "SDL_image.h"
 #include "SDL_ttf.h"
+#include "Display.H"
 #include "PNP.H"
 
-using std::cout;
 using std::cerr;
-using std::flush;
 using std::endl;
 
 int main(int argc, char *argv[]) {
-	/* Initialize SDL */
+	// Optional "--frames N": run N frames and exit (used by the tests)
+	int maxFrames = -1;
+	for(int i = 1; i + 1 < argc; ++i) {
+		if(std::strcmp(argv[i], "--frames") == 0) {
+			maxFrames = std::atoi(argv[i + 1]);
+		}
+	}
+
 	if( SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) < 0 ) {
 		cerr << "Could not initialize SDL: " << SDL_GetError() << endl;
+		return 1;
+	}
+	if( IMG_Init(IMG_INIT_JPG) == 0 ) {
+		cerr << "Could not initialize SDL_image: " << IMG_GetError() << endl;
 		SDL_Quit();
-		return -1;
+		return 1;
+	}
+	if( TTF_Init() < 0 ) {
+		cerr << "Could not initialize SDL_ttf: " << TTF_GetError() << endl;
+		IMG_Quit();
+		SDL_Quit();
+		return 1;
 	}
 
-	SDL_Surface *screen = SDL_SetVideoMode(800, 600, 0, SDL_SWSURFACE);
-	if(!screen) {
-		cerr << "Could not set video mode: " << SDL_GetError() << endl;
-		SDL_Quit();
-		return -1;
+	int status = 0;
+	try {
+		Display display(800, 600);
+		PNP pnp(display);
+		SDL_ShowCursor(0);
+		status = pnp.run(maxFrames);
+	} catch(const std::exception &e) {
+		cerr << e.what() << endl;
+		status = 1;
 	}
-	
-	/* Initialize SDL_ttf */
-	if (TTF_Init() < 0) {
-		cerr << "Could not initialize SDL_ttf: " << TTF_GetError() << endl;
-		TTF_Quit();
-		SDL_Quit();
-		return -1;
-	}
-	
-	PNP pnp(screen);
-	SDL_ShowCursor(0);
-	pnp.run();
 
 	TTF_Quit();
+	IMG_Quit();
 	SDL_Quit();
-	return 0;
+	return status;
 }

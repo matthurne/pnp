@@ -27,7 +27,9 @@
 #include <cctype>
 #include <cstdlib>
 #include "SDL.h"
+#include <stdexcept>
 #include "SDL_image.h"
+#include "Display.H"
 #include "SpriteBase.H"
 
 using std::cerr;
@@ -56,8 +58,7 @@ SpriteBase::SpriteBase(const string dir)
 	// Open the file
 	inFileStream.open(filename.c_str());
 	if (!inFileStream) {
-		cerr << "Could not open info file " << filename << endl;
-		return;
+		throw std::runtime_error("Could not open info file " + filename);
 	}
 	
 	// Skip non-digit characters
@@ -76,8 +77,7 @@ SpriteBase::SpriteBase(const string dir)
 	inFileStream.putback(ch);
 	int totalFrameCount = atoi( (oss.str()).c_str() );
 	if( !(totalFrameCount > 0) ) {
-		cerr << "There was a problem reading the number of frames" << endl;
-		return;
+		throw std::runtime_error("There was a problem reading the number of frames in " + filename);
 	}
 	
 	// Read in the information for each frame
@@ -110,8 +110,7 @@ SpriteBase::SpriteBase(const string dir)
 			SDL_Surface *temp;
 			temp = IMG_Load(filename.c_str());
 			if(temp == 0) {
-				cerr << "Couldn't load frame image: " << SDL_GetError() << endl;
-				return;
+				throw std::runtime_error("Couldn't load frame image " + filename + ": " + IMG_GetError());
 			}
 			
 			// The RGB value is only to be taken as transparency if the Red
@@ -119,14 +118,13 @@ SpriteBase::SpriteBase(const string dir)
 			if(r >= 0) {
 				// Tell SDL which color pixels in this image to render
 				// transparent
-				SDL_SetColorKey(temp, SDL_SRCCOLORKEY, SDL_MapRGB(temp->format, r, g, b));
+				SDL_SetColorKey(temp, SDL_TRUE, SDL_MapRGB(temp->format, r, g, b));
 			}
 			
 			// Construct and store the new SpriteFrame
-			sf = new SpriteFrame( SDL_DisplayFormat(temp), delay );
+			// toGameFormat() frees the temporary image
+			sf = new SpriteFrame( toGameFormat(temp), delay );
 			m_Frame.push_back(*sf);
-			// Destroy the temporary image
-			SDL_FreeSurface(temp);
 
 			// On the the next frame, increase the number of frames that have
 			// been created

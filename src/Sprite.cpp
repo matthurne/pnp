@@ -47,7 +47,8 @@ m_PrevY(0.0)
 	if(m_SpriteBase->numOfFrames() > 1) {
 		m_Animating = true;
 	}
-	m_BackReplacement = SDL_DisplayFormat( m_SpriteBase->getFrame(0).getImage() );
+	// Buffer for the background behind this Sprite, same size as its image
+	m_BackReplacement = SDL_CreateRGBSurfaceWithFormat(0, getWidth(), getHeight(), 32, SDL_PIXELFORMAT_RGB888);
 }
 
 Sprite::~Sprite() {
