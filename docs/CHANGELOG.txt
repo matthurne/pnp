@@ -1,4 +1,15 @@
 PNP's Not Pong Changelog
 
+[0.2] 17 December 2026
+  -Ported from SDL 1.2 to SDL2.
+  -New CMake build for macOS, Windows and Linux.
+  -New web build (Emscripten) that runs in desktop and mobile browsers.
+  -The game area now scales to the window and the window can be resized.
+  -Mouse and touch controls: drag to move the paddle, on-screen Pause and
+   difficulty buttons.
+  -The current difficulty level is now shown on screen.
+  -Missing game data now produces an error message instead of a crash.
+  -Fixed a crash on exit (double free of the score text surface).
+
 [0.1] 7 July 2005
   -Initial release.
