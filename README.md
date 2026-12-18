@@ -1,6 +1,8 @@
 PNP's Not Pong
 ==============
 
+**Play it in your browser (desktop or phone): https://matthurne.github.io/pnp/**
+
 Building and running
 --------------------
 PNP's Not Pong is written in C++ with SDL2, SDL2_image and SDL2_ttf, and is
@@ -21,10 +23,10 @@ Requires [Emscripten](https://emscripten.org) (macOS: `brew install emscripten`)
     emcmake cmake -S . -B build-web
     cmake --build build-web
     python3 -m http.server -d build-web 8000
-    # then open http://localhost:8000/pnp.html
+    # then open http://localhost:8000/
 
-Copy the contents of `build-web/` (`pnp.html`, `pnp.js`, `pnp.wasm`,
-`pnp.data`, `joystick.js`) to any static web host to share the game.
+Copy `index.html`, `index.js`, `index.wasm`, `index.data` and `joystick.js`
+from `build-web/` to any static web host to share the game.
 
 Video Setup
 -----------
