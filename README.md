@@ -26,10 +26,6 @@ Requires [Emscripten](https://emscripten.org) (macOS: `brew install emscripten`)
 Copy the contents of `build-web/` (`pnp.html`, `pnp.js`, `pnp.wasm`,
 `pnp.data`, `joystick.js`) to any static web host to share the game.
 
-The old Dev-C++ files (`src/Makefile.win`, `src/*.dev`, `src/*.layout`,
-`src/nsis/`) target the original SDL 1.2 Windows release and are no longer
-maintained.
-
 Video Setup
 -----------
 The game area is 800x600 and scales to fit the window (or the browser/phone

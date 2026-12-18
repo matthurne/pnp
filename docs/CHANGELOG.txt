@@ -3,6 +3,7 @@ PNP's Not Pong Changelog
 [0.2] 17 December 2026
   -Ported from SDL 1.2 to SDL2.
   -New CMake build for macOS, Windows and Linux.
+  -Removed the old Dev-C++ project, Windows makefile and installer script.
   -New web build (Emscripten) that runs in desktop and mobile browsers.
   -The game area now scales to the window and the window can be resized.
   -Mouse and touch controls: drag to move the paddle, on-screen Pause and
