@@ -10,9 +10,10 @@ function recorder() {
 // direction_uses_dead_zone
 assert.strictEqual(J.direction(-50, 100), -1);
 assert.strictEqual(J.direction(50, 100), 1);
+assert.strictEqual(J.direction(5, 100), 0);
 assert.strictEqual(J.direction(10, 100), 0);
-assert.strictEqual(J.direction(25, 100), 0);
-assert.strictEqual(J.direction(26, 100), 1);
+assert.strictEqual(J.direction(11, 100), 1);
+assert.strictEqual(J.direction(-11, 100), -1);
 
 // clamp_limits_to_track
 assert.strictEqual(J.clampKnob(250, 100), 100);

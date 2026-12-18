@@ -3,7 +3,7 @@
 (function (root) {
 	'use strict';
 
-	var DEAD_ZONE = 0.25; // fraction of the track half-height
+	var DEAD_ZONE = 0.1;  // fraction of the track half-height
 
 	function clampKnob(offset, halfHeight) {
 		return Math.max(-halfHeight, Math.min(halfHeight, offset));
