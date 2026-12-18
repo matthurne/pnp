@@ -12,3 +12,9 @@ pnp_test(test_collision)
 pnp_test(test_smoke)
 pnp_test(test_controls)
 pnp_test(test_pointer)
+
+# Joystick logic is plain JS; run it under node when available.
+find_program(NODE_EXE node)
+if(NODE_EXE)
+	add_test(NAME test_joystick COMMAND ${NODE_EXE} ${CMAKE_SOURCE_DIR}/tests/test_joystick.js)
+endif()
