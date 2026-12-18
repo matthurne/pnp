@@ -32,6 +32,10 @@
 	/* Portrait: the field sits at the top, the joystick below it */
 	@media (pointer: coarse) and (orientation: portrait) {
 		body { align-items: flex-start; }
+		/* Leave room below the field for the joystick (200px + margins), even in
+		   near-square windows such as split-screen tablets */
+		canvas { width: min(100vw, max(240px, calc((100vh - 232px) * 4 / 3)));
+		         width: min(100vw, max(240px, calc((100dvh - 232px) * 4 / 3))); }
 	}
 </style>
 </head>
