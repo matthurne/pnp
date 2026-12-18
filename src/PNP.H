@@ -24,18 +24,28 @@
 
 #include "SDL.h"
 #include "SDL_ttf.h"
+#include "Display.H"
 #include "Sprite.H"
 #include "SpriteBase.H"
 #include "Player.H"
+#include "Controls.H"
 
 class PNP {
 	public:
-		PNP(SDL_Surface *screen);
+		PNP(Display &display);
 		~PNP();
 		
-		int run();
+		/** Runs one iteration of the game loop. Returns false once the player quits. */
+		bool frame();
+		/** Loops frame() until quit, or for maxFrames frames if maxFrames >= 0. */
+		int run(int maxFrames = -1);
+		bool isPaused() const { return m_IsPaused; }
+		int difficultyLevel() const { return m_DifficultyLevel; }
+		/** The vertical center of the player's (left) paddle. */
+		double playerPaddleY() { return m_LPaddle.getY(); }
 
 	private:
+		Display &m_Display;
 		SDL_Surface *m_Screen;
 		SDL_Surface *m_Background;
 		SDL_Surface *m_TextSurface;
@@ -50,9 +60,13 @@ class PNP {
 		Player m_PlayerTwo;
 		SDL_Color m_FontColor;
 		TTF_Font *m_Font;
+		TTF_Font *m_ButtonFont;
+		Controls m_Controls;
+		SDL_Surface *m_Labels[4]; // Easy, Hard, Pause, Play
 		SDL_Rect m_POneScoreRect;
 		SDL_Rect m_PTwoScoreRect;
 		bool m_IsPaused;
+		bool m_Quit;
 		double m_ProjectedY;
 		bool m_YIsProjected;
 		int m_DifficultyLevel;
@@ -60,6 +74,10 @@ class PNP {
 		void initText();
 		void redraw();
 		void drawScores();
+		void drawButtons();
+		void drawButton(const ButtonRect &r, SDL_Surface *label);
+		void toggleDifficulty();
+		void handleAction(Action action);
 		Player* checkForWinner();
 		void newRound();
 		double projectY(double x, double y, double theta);

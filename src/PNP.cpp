@@ -25,6 +25,8 @@
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 #include "SDL.h"
 #include "SDL_image.h"
 #include "SDL_ttf.h"
@@ -35,9 +37,10 @@
 #include "constants.H"
 
 /* ---------- PUBLIC METHODS -------- */
-PNP::PNP(SDL_Surface *screen)
+PNP::PNP(Display &display)
 :
-m_Screen(screen),
+m_Display(display),
+m_Screen(display.surface()),
 m_Background(0),
 m_TextSurface(0),
 m_TextBGOne(0),
@@ -50,7 +53,9 @@ m_Ball(&m_BallBase, m_Screen),
 m_PlayerOne("Player One"),
 m_PlayerTwo("Player Two"),
 m_Font(0),
+m_ButtonFont(0),
 m_IsPaused(true),
+m_Quit(false),
 m_ProjectedY(m_Screen->h / 2),
 m_YIsProjected(false),
 m_DifficultyLevel(0)
@@ -65,6 +70,10 @@ m_DifficultyLevel(0)
 	
 	// Initialize the random number generator
 	std::srand( static_cast<unsigned>(std::time(0)) );
+
+	// Draw the background and set up the first round
+	SDL_BlitSurface(m_Background, 0, m_Screen, 0);
+	newRound();
 }
 
 PNP::~PNP() {
@@ -74,21 +83,21 @@ PNP::~PNP() {
 	SDL_FreeSurface(m_TextSurface);
 	SDL_FreeSurface(m_TextBGOne);
 	SDL_FreeSurface(m_TextBGTwo);
+	for(int i = 0; i < 4; ++i) {
+		SDL_FreeSurface(m_Labels[i]);
+	}
+	TTF_CloseFont(m_ButtonFont);
 	TTF_CloseFont(m_Font);
 }
 
-int PNP::run() {
-	// Draw the background
-	SDL_BlitSurface(m_Background, 0, m_Screen, 0);
-	
-	newRound();
+int PNP::run(int maxFrames) {
+	for(int n = 0; (maxFrames < 0 || n < maxFrames) && frame(); ++n) {
+	}
+	return 0;
+}
 
-	// Game loop flag
-	bool finished = false;
-	
-	// Main game loop
-	while(!finished) {
-
+bool PNP::frame() {
+	{
 		SDL_Event event;
 		// Check for events - if there are events on the queue SDL_PollEvent
 		// puts the next event into its SDL_event parameter and returns true.
@@ -97,28 +106,58 @@ int PNP::run() {
 		while ( SDL_PollEvent(&event) ) {
 			switch (event.type) {
 				case SDL_QUIT:
-                    finished = true;
-                    break;
-                    
+					m_Quit = true;
+					break;
+					
 				case SDL_KEYDOWN:
-                    switch (event.key.keysym.sym) {
+					switch (event.key.keysym.sym) {
 						case SDLK_ESCAPE:
-							finished = true;
+							m_Quit = true;
 							break;
 							
-                        case SDLK_SPACE:
+						case SDLK_SPACE:
 							m_IsPaused = !m_IsPaused;
 							break;
 
 						case SDLK_d:
-							m_DifficultyLevel++;
-							if(m_DifficultyLevel >= 2) {
-								m_DifficultyLevel = 0;
-							}
+							toggleDifficulty();
+					}
+					break;
+
+				case SDL_MOUSEBUTTONDOWN:
+					if(event.button.button == SDL_BUTTON_LEFT) {
+						handleAction( m_Controls.pointerDown(event.button.x, event.button.y, m_IsPaused) );
+					}
+					break;
+
+				case SDL_MOUSEMOTION:
+					if(m_Controls.dragging() && !(event.motion.state & SDL_BUTTON_LMASK)) {
+						// The button-up was missed (e.g. released outside the
+						// window); stop following the pointer.
+						m_Controls.cancel();
+					} else {
+						m_Controls.pointerMove(event.motion.x, event.motion.y);
+					}
+					break;
+
+				case SDL_MOUSEBUTTONUP:
+					if(event.button.button == SDL_BUTTON_LEFT) {
+						m_Controls.pointerUp();
+					}
+					break;
+
+				case SDL_WINDOWEVENT:
+					// Losing focus or being hidden (switching apps or tabs) pauses
+					// the game; otherwise the first frame back would advance the
+					// ball by the whole time away.
+					if(event.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
+					   event.window.event == SDL_WINDOWEVENT_HIDDEN) {
+						m_Controls.cancel();
+						m_IsPaused = true;
 					}
 					break;
 			}
-    	}
+		}
 		
 		// Check whether the game is paused; if it is, stop all Sprites from
 		// moving.  Otherwise, work out which Sprites should move and where and
@@ -131,18 +170,20 @@ int PNP::run() {
             // Get the state of the keyboard as of the last call to
 			// SDL_PumpEvents(), which is called by SDL_PollEvent() so we don't
 			// need to call it here, we can just get the state.
-			Uint8 *keys;
-			keys = SDL_GetKeyState(0);
+			const Uint8 *keys = SDL_GetKeyboardState(0);
 			
-			if ( keys[SDLK_UP] ) {
-            	// UP ARROW key  - move the player's paddle up
+			int direction = m_Controls.paddleDirection(m_LPaddle.getY(),
+										keys[SDL_SCANCODE_UP] != 0, keys[SDL_SCANCODE_DOWN] != 0);
+			
+			if ( direction < 0 ) {
+            	// UP ARROW key or pointer above - move the player's paddle up
 				m_LPaddle.setAngle(PI / 2);
 				m_LPaddle.move();
 				if( (m_LPaddle.getY() - m_LPaddle.getHeight() / 2) < 0 ) {
 					m_LPaddle.setY(0 + m_LPaddle.getHeight() / 2);
 				}
-			} else if ( keys[SDLK_DOWN] ) {
-				// DOWN ARROW key - move the player's paddle down
+			} else if ( direction > 0 ) {
+				// DOWN ARROW key or pointer below - move the player's paddle down
             	m_LPaddle.setAngle(3 * PI / 2);
 				m_LPaddle.move();
 				if( (m_LPaddle.getY() + m_LPaddle.getHeight() / 2) > m_Screen->h ) {
@@ -218,11 +259,9 @@ int PNP::run() {
 
 		// Redraw everything
 		redraw();
-		
-	}//end while
-	
-	// Return successful exit status
-	return 0;
+	}
+
+	return !m_Quit;
 }
 
 
@@ -238,7 +277,20 @@ void PNP::initText() {
 	//                    file               , ptsize
 	m_Font = TTF_OpenFont("data/ttf/Vera.ttf", 32);
 	if (!m_Font) {
-		std::cerr << "Could not open font: " << TTF_GetError() << std::endl;
+		throw std::runtime_error(std::string("Could not open font: ") + TTF_GetError());
+	}
+
+	// A smaller font for the on-screen buttons, and their cached labels
+	m_ButtonFont = TTF_OpenFont("data/ttf/Vera.ttf", 20);
+	if (!m_ButtonFont) {
+		throw std::runtime_error(std::string("Could not open font: ") + TTF_GetError());
+	}
+	const char *labels[4] = { "Easy", "Hard", "Pause", "Play" };
+	for(int i = 0; i < 4; ++i) {
+		m_Labels[i] = TTF_RenderText_Blended(m_ButtonFont, labels[i], m_FontColor);
+		if(!m_Labels[i]) {
+			throw std::runtime_error(std::string("Could not render text: ") + TTF_GetError());
+		}
 	}
 
 	// Create an initial surface with a score so we can use its width and height
@@ -246,31 +298,16 @@ void PNP::initText() {
 	//                                    font, text, fg
 	SDL_Surface *temp = TTF_RenderText_Blended(m_Font, "0", m_FontColor);
 	if(!temp) {
-		std::cerr << "Could not render text: " << TTF_GetError() << std::endl;
+		throw std::runtime_error(std::string("Could not render text: ") + TTF_GetError());
 	}
 	// Make sure we are using the display surface format
-	SDL_Surface *temp2 = SDL_DisplayFormat(temp);
-	// Free our first temporary surface
-	SDL_FreeSurface(temp);
+	// toGameFormat() frees the first surface
+	SDL_Surface *temp2 = toGameFormat(temp);
 	
 	// Create the player score background surfaces, using the temporary
 	// surface's dimensions and format
-	m_TextBGOne = SDL_CreateRGBSurface(SDL_HWSURFACE,            // flags
-										temp2->w,                // width
-										temp2->h,                // height
-										16,                      // depth
-										temp2->format->Rmask,    // Rmask
-										temp2->format->Gmask,    // Gmask
-										temp2->format->Bmask,    // Bmask
-										temp2->format->Amask);   // Amask
-	m_TextBGTwo = SDL_CreateRGBSurface(SDL_HWSURFACE,            // flags
-										temp2->w,                // width
-										temp2->h,                // height
-										16,                      // depth
-										temp2->format->Rmask,    // Rmask
-										temp2->format->Gmask,    // Gmask
-										temp2->format->Bmask,    // Bmask
-										temp2->format->Amask);   // Amask
+	m_TextBGOne = SDL_CreateRGBSurfaceWithFormat(0, temp2->w, temp2->h, 32, SDL_PIXELFORMAT_RGB888);
+	m_TextBGTwo = SDL_CreateRGBSurfaceWithFormat(0, temp2->w, temp2->h, 32, SDL_PIXELFORMAT_RGB888);
 
 	// Define the rectangle areas the player scores will be placed on the screen
 	m_POneScoreRect.x = 25;       m_POneScoreRect.y = 10;
@@ -300,8 +337,49 @@ void PNP::redraw() {
 	m_Ball.draw();
 	m_LPaddle.draw();
 	m_RPaddle.draw();
+	// The buttons are redrawn in full every frame, on top of the sprites
+	drawButtons();
 	// Update the screen
-	SDL_Flip(m_Screen);
+	m_Display.present();
+}
+
+void PNP::toggleDifficulty() {
+	m_DifficultyLevel++;
+	if(m_DifficultyLevel >= 2) {
+		m_DifficultyLevel = 0;
+	}
+}
+
+void PNP::handleAction(Action action) {
+	switch(action) {
+		case ActionResume:
+			m_IsPaused = false;
+			break;
+		case ActionTogglePause:
+			m_IsPaused = !m_IsPaused;
+			break;
+		case ActionToggleDifficulty:
+			toggleDifficulty();
+			break;
+		case ActionNone:
+			break;
+	}
+}
+
+void PNP::drawButton(const ButtonRect &r, SDL_Surface *label) {
+	SDL_Rect outer = { r.x, r.y, r.w, r.h };
+	SDL_Rect inner = { r.x + 2, r.y + 2, r.w - 4, r.h - 4 };
+	SDL_FillRect(m_Screen, &outer, SDL_MapRGB(m_Screen->format, 255, 255, 255));
+	SDL_FillRect(m_Screen, &inner, SDL_MapRGB(m_Screen->format, 30, 30, 30));
+	SDL_Rect dest = { r.x + (r.w - label->w) / 2, r.y + (r.h - label->h) / 2, 0, 0 };
+	SDL_BlitSurface(label, 0, m_Screen, &dest);
+}
+
+void PNP::drawButtons() {
+	// The difficulty button shows the current difficulty; the pause button
+	// shows what pressing it will do.
+	drawButton(Controls::difficultyButton(), m_Labels[m_DifficultyLevel == 0 ? 0 : 1]);
+	drawButton(Controls::pauseButton(), m_Labels[m_IsPaused ? 3 : 2]);
 }
 
 void PNP::drawScores() {
@@ -319,6 +397,7 @@ void PNP::drawScores() {
 	} else {
 		SDL_BlitSurface(m_TextSurface, 0, m_Screen, &m_POneScoreRect);
 		SDL_FreeSurface(m_TextSurface);
+		m_TextSurface = 0;
 	}
 	
 	// Draw PlayerTwo's score
@@ -328,6 +407,7 @@ void PNP::drawScores() {
 	} else {
 		SDL_BlitSurface(m_TextSurface, 0, m_Screen, &m_PTwoScoreRect);
 		SDL_FreeSurface(m_TextSurface);
+		m_TextSurface = 0;
 	}
 }
 
@@ -533,11 +613,7 @@ void PNP::simpleMoveAI() {
 }
 
 SDL_Surface* PNP::imageLoad(const char *file) const {
-	SDL_Surface *temp1, *temp2;
-	temp1 = IMG_Load(file);
-	temp2 = SDL_DisplayFormat(temp1);
-	SDL_FreeSurface(temp1);
-	return temp2;
+	return toGameFormat(IMG_Load(file));
 }
 
 int PNP::randomInRange(int lowerBound, int upperBound)
