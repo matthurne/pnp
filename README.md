@@ -24,7 +24,7 @@ Requires [Emscripten](https://emscripten.org) (macOS: `brew install emscripten`)
     # then open http://localhost:8000/pnp.html
 
 Copy the contents of `build-web/` (`pnp.html`, `pnp.js`, `pnp.wasm`,
-`pnp.data`) to any static web host to share the game.
+`pnp.data`, `joystick.js`) to any static web host to share the game.
 
 The old Dev-C++ files (`src/Makefile.win`, `src/*.dev`, `src/*.layout`,
 `src/nsis/`) target the original SDL 1.2 Windows release and are no longer
@@ -69,5 +69,7 @@ Mouse and touch:
 * Press and drag on the playing field - the paddle follows your pointer
   (at its normal speed).
 * Press the field while the game is paused - starts the round.
+* Joystick (touch devices in the web version only; left of the field in
+  landscape, below it in portrait) - hold the knob up or down to move the paddle.
 * Pause/Play button (top center) - Pause or resume.
 * Easy/Hard button (top center) - Change the difficulty level.

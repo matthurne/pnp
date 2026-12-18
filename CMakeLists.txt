@@ -24,6 +24,8 @@ if(EMSCRIPTEN)
 		--shell-file ${CMAKE_SOURCE_DIR}/web/shell.html)
 	set_target_properties(pnp PROPERTIES SUFFIX ".html")
 	set_property(TARGET pnp APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
+	# The shell page loads joystick.js from next to pnp.html
+	configure_file(${CMAKE_SOURCE_DIR}/web/joystick.js ${CMAKE_BINARY_DIR}/joystick.js COPYONLY)
 else()
 	find_package(SDL2 REQUIRED)
 	find_package(SDL2_image REQUIRED)

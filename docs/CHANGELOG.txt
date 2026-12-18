@@ -8,6 +8,7 @@ PNP's Not Pong Changelog
   -Mouse and touch controls: drag to move the paddle, on-screen Pause and
    difficulty buttons.
   -The current difficulty level is now shown on screen.
+  -Web version: on-screen joystick for touch devices, beside the playing field.
   -Missing game data now produces an error message instead of a crash.
   -Fixed a crash on exit (double free of the score text surface).
 

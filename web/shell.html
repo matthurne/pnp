@@ -13,11 +13,33 @@
 	         touch-action: none; outline: none; }
 	#status { position: fixed; top: 50%; left: 0; right: 0; text-align: center;
 	          color: #888; font: 16px sans-serif; transform: translateY(-50%); }
+
+	/* Touch joystick: hidden unless the primary pointer is coarse (a finger) */
+	#stick { display: none; position: fixed; left: 16px; bottom: 16px;
+	         width: 64px; height: min(200px, 60vh); height: min(200px, 60dvh);
+	         box-sizing: border-box; border: 2px solid #fff; border-radius: 32px;
+	         background: rgba(255, 255, 255, 0.12); touch-action: none; }
+	#knob { position: absolute; left: 2px; top: 50%; width: 56px; height: 56px; margin-top: -28px;
+	        border-radius: 50%; background: rgba(255, 255, 255, 0.85); pointer-events: none; }
+	@media (pointer: coarse) {
+		#stick { display: block; }
+	}
+	/* Landscape: reserve a column on the left so the joystick never covers the field */
+	@media (pointer: coarse) and (orientation: landscape) {
+		body { padding-left: 160px; box-sizing: border-box; }
+		canvas { width: min(calc(100vw - 160px), 133.333vh); width: min(calc(100vw - 160px), 133.333dvh); }
+	}
+	/* Portrait: the field sits at the top, the joystick below it */
+	@media (pointer: coarse) and (orientation: portrait) {
+		body { align-items: flex-start; }
+	}
 </style>
 </head>
 <body>
 <div id="status">Loading...</div>
 <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<div id="stick"><div id="knob"></div></div>
+<script src="joystick.js"></script>
 <script>
 	var statusEl = document.getElementById('status');
 	var Module = {
@@ -30,6 +52,60 @@
 	window.addEventListener('keydown', function(e) {
 		if ([' ', 'ArrowUp', 'ArrowDown'].indexOf(e.key) >= 0) e.preventDefault();
 	});
+
+	// Joystick: drag the knob up/down to hold ArrowUp/ArrowDown.  The game
+	// listens for keyboard events on the window, so we dispatch synthetic ones.
+	(function() {
+		var KEYCODES = { ArrowUp: 38, ArrowDown: 40 };
+		var stick = document.getElementById('stick');
+		var knob = document.getElementById('knob');
+		var holder = PNPJoystick.createKeyHolder(function(type, key) {
+			var e = new KeyboardEvent(type, { key: key, code: key, keyCode: KEYCODES[key],
+			                                  which: KEYCODES[key], bubbles: true, cancelable: true });
+			if (e.keyCode !== KEYCODES[key]) {
+				Object.defineProperty(e, 'keyCode', { get: function() { return KEYCODES[key]; } });
+				Object.defineProperty(e, 'which', { get: function() { return KEYCODES[key]; } });
+			}
+			window.dispatchEvent(e);
+		});
+		var activeId = null;
+
+		function track() {
+			var r = stick.getBoundingClientRect();
+			return { centre: r.top + r.height / 2, half: r.height / 2 - knob.offsetHeight / 2 };
+		}
+		function move(e) {
+			var t = track();
+			var offset = PNPJoystick.clampKnob(e.clientY - t.centre, t.half);
+			knob.style.transform = 'translateY(' + offset + 'px)';
+			holder.set(PNPJoystick.direction(offset, t.half));
+		}
+		function reset() {
+			activeId = null;
+			knob.style.transform = '';
+			holder.release();
+		}
+
+		stick.addEventListener('pointerdown', function(e) {
+			if (activeId !== null) return; // only the first finger drives the joystick
+			activeId = e.pointerId;
+			stick.setPointerCapture(e.pointerId);
+			move(e);
+			e.preventDefault();
+		});
+		stick.addEventListener('pointermove', function(e) {
+			if (e.pointerId === activeId) move(e);
+		});
+		['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function(type) {
+			stick.addEventListener(type, function(e) {
+				if (e.pointerId === activeId) reset();
+			});
+		});
+		window.addEventListener('blur', reset);
+		document.addEventListener('visibilitychange', function() {
+			if (document.hidden) reset();
+		});
+	})();
 </script>
 {{{ SCRIPT }}}
 </body>
